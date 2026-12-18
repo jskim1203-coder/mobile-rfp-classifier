@@ -1,0 +1,84 @@
+# Labeling Guidelines (v1.1, 2026-12-18: added EUD rule D9)
+
+These rules decide which label each SAM.gov notice gets. The LLM labeler, the
+weak-labeling rules and the human gold-set review all follow **this one document**,
+so labels stay consistent no matter who (or what) assigns them.
+
+Each notice gets **exactly one** label. If more than one category applies, use the
+priority order in the "Tie-breaking" section.
+
+---
+
+## Labels
+
+### `SMARTPHONE`
+The notice buys, leases or refreshes **mobile phones** as a main deliverable.
+- Includes: smartphones, rugged / ruggedized phones, push-to-talk handsets with a
+  smartphone OS, phone refresh / replacement programs, phone purchases bundled with
+  accessories.
+- Excludes: desk phones, VoIP handsets, satellite-only phones (→ `NOT_RELEVANT`, *decision D1*).
+
+### `TABLET`
+The notice buys or leases **tablets** as a main deliverable.
+- Includes: consumer and rugged tablets, tablets for field inspection, classroom or
+  clinical use, and detachable 2-in-1s *(decision D2)*.
+- Excludes: laptops, desktops, e-readers.
+
+### `WEARABLE`
+The notice buys **body-worn smart devices**.
+- Includes: smartwatches, fitness trackers, smart rings, wireless earbuds sold as a
+  device purchase.
+- Excludes: body-worn cameras for law enforcement *(decision D3)*, medical monitors
+  that are FDA-regulated devices, hearing aids.
+
+### `MOBILE_SERVICE_BUNDLE`
+The notice is mainly a **wireless service** contract that **includes devices**.
+- Includes: wireless voice/data plans with phones or tablets supplied, device-as-a-service,
+  carrier contracts with device refresh.
+- Excludes: service-only contracts with no devices *(decision D4)*.
+
+### `NOT_RELEVANT`
+Everything else. Most notices land here.
+
+**Scope rule:** this project filters **device hardware only**. Notices that relate to
+mobile devices but don't buy the devices are `NOT_RELEVANT`. That covers mobile device
+management (MDM/EMM) software, mobile security, and repair or maintenance services.
+Standalone accessories (cases, chargers, docks, mounts) also count here *(decision D8)*.
+Accessories bought **together with** devices get the device's label.
+
+**"End User Device" (EUD) notices:** "EUD" is a DoD term that covers mobile handsets,
+tablets, laptops and desktops. Mentioning EUD does **not** make a notice relevant by
+itself. Label it by the devices it actually buys:
+- includes phones, tablets or wearables → the matching device label (use the tie-breaking order if several apply)
+- laptops, desktops or unspecified "EUDs" only → `NOT_RELEVANT`
+- EUD installation or support services with no device purchase → `NOT_RELEVANT`
+
+---
+
+## Tie-breaking (if more than one label fits)
+Pick the first one that fits, in this order:
+1. `MOBILE_SERVICE_BUNDLE` (if a service plan includes devices)
+2. `SMARTPHONE`
+3. `TABLET`
+4. `WEARABLE`
+5. `NOT_RELEVANT`
+
+*(Decision D5)*
+
+---
+
+## Decisions log (decided 2026-12-17)
+
+| ID | Question | Decision | Rationale |
+|----|----------|----------|-----------|
+| D1 | Satellite phones | NOT_RELEVANT | Separate product category and supply chain from smartphones |
+| D2 | Detachable 2-in-1 laptops | TABLET | Tablet form factor; competes directly with tablets in device purchases |
+| D3 | Law-enforcement body cameras | NOT_RELEVANT | Camera / evidence-system market, not smart wearables |
+| D4 | Wireless service with no devices | NOT_RELEVANT | No device hardware is purchased |
+| D5 | Tie-breaking order | as listed above | Gives one deterministic label for multi-category notices |
+| D6 | Notice types | Include solicitations, pre-solicitations, sources sought, RFIs | Early-stage notices are early signals; recall is the priority |
+| D7 | Award notices | Drop | The contract is already awarded and can't be bid on |
+| D8 | Standalone accessories, no devices | NOT_RELEVANT | Project scope is device hardware only |
+| — | `MOBILITY_OTHER` label | Removed | Project scope is device hardware only; the label was too fuzzy to apply consistently |
+| — | `MOBILE_SERVICE_BUNDLE` label | Kept | Government device purchases often come through carrier contracts |
+| D9 | "End User Device" (EUD) notices | Label by the devices actually bought | EUD also covers laptops/desktops; the term alone isn't enough |

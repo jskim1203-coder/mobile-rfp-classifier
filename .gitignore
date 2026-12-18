@@ -1,0 +1,31 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Data: too large for GitHub; rebuilt from public SAM.gov sources by scripts.
+# Keep the folders (.gitkeep) but not their contents.
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Trained models (large binary files; published separately if needed)
+models/
+*.pt
+*.safetensors
+*.joblib
+
+# Secrets: never commit API keys
+.env
+
+# Jupyter / OS clutter
+.ipynb_checkpoints/
+Thumbs.db
+.DS_Store
