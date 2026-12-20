@@ -14,7 +14,7 @@ thousands posted on [SAM.gov](https://sam.gov), and comparing four ways to do it
 
 ## The problem
 
-Business development teams search SAM.gov for contracts to bid on. Missing a real opportunity costs
+SAM.gov is a good public source for identifying new mobile device contract opportunities. Missing a real opportunity costs
 more than reading a false alarm, so this project puts **recall first** and reports F2, which weighs
 recall more heavily than precision. Accuracy is not reported: a model that always answers "not
 relevant" would be right almost every time and find nothing.
