@@ -1,4 +1,4 @@
-# Labeling Guidelines (v1.1, 2026-12-18: added EUD rule D9)
+# Labeling Guidelines (v1.3, 2026-12-19: clarified components and accessories)
 
 These rules decide which label each SAM.gov notice gets. The LLM labeler, the
 weak-labeling rules and the human gold-set review all follow **this one document**,
@@ -45,6 +45,18 @@ mobile devices but don't buy the devices are `NOT_RELEVANT`. That covers mobile 
 management (MDM/EMM) software, mobile security, and repair or maintenance services.
 Standalone accessories (cases, chargers, docks, mounts) also count here *(decision D8)*.
 Accessories bought **together with** devices get the device's label.
+
+**Main deliverable, not a minor part:** if a phone, tablet or wearable is only a small part of
+a larger system, kit, vehicle, study or service, the notice is `NOT_RELEVANT`. Example: a laser
+scanner kit that includes one tablet.
+
+**Names can mislead:** an accessory sold alone is `NOT_RELEVANT` even if its name contains a
+device word (a "tablet shield" is a case, *decision D8*). In pharmacy notices, "tablet" means
+a pill: pill-counting machines are `NOT_RELEVANT`.
+
+**Early-stage notices (RFI, sources sought, presolicitation, market research):** label them
+by what the government **may buy**, exactly as if it were a solicitation. Never choose
+`NOT_RELEVANT` just because a notice is "only an RFI" or "not a solicitation" *(decision D6)*.
 
 **"End User Device" (EUD) notices:** "EUD" is a DoD term that covers mobile handsets,
 tablets, laptops and desktops. Mentioning EUD does **not** make a notice relevant by

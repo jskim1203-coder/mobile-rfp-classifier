@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "ollama>=0.6.5",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
 ]

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold set review</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --soft:#5b6675; --line:#d9dee5; --accent:#1f5fbf; --mark:#ffe79a; --ok:#e7f4ea; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,"Segoe UI",sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:16px 16px 230px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .bar div { height:100%; width:0; background:var(--accent); }
+  .top { display:flex; justify-content:space-between; color:var(--soft); font-size:14px; margin:6px 0 14px; }
+  h1 { font-size:22px; line-height:1.3; margin:0 0 10px; overflow-wrap:anywhere; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px; margin-bottom:14px; }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:2px 14px; margin:0; font-size:14px; }
+  dt { color:var(--soft); } dd { margin:0; overflow-wrap:anywhere; }
+  #desc { white-space:pre-wrap; overflow-wrap:anywhere; }
+  mark { background:var(--mark); color:inherit; border-radius:2px; padding:0 1px; }
+  details pre { white-space:pre-wrap; font:14px/1.5 system-ui,"Segoe UI",sans-serif; }
+  summary { cursor:pointer; color:var(--accent); }
+  footer { position:fixed; inset:auto 0 0 0; background:var(--card); border-top:1px solid var(--line); }
+  footer > div { max-width:900px; margin:0 auto; padding:12px 16px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  button { font:inherit; font-size:14px; padding:9px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  button.chosen, button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  kbd { font:12px ui-monospace,Consolas,monospace; opacity:.7; margin-right:4px; }
+  input { font:inherit; font-size:14px; flex:1; min-width:200px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; }
+  #ai { background:var(--ok); border-radius:6px; padding:10px 12px; margin-bottom:10px; font-size:14px; max-height:30vh; overflow:auto; }
+  #ai p { margin:2px 0; }
+  #msg { color:#a32020; font-size:14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><div id="fill"></div></div>
+  <div class="top"><span id="count"></span><span id="skipped"></span></div>
+  <div id="finished" class="card" hidden><h1>All notices are reviewed</h1>You can close this page and press Ctrl+C in the terminal.</div>
+  <div id="notice" hidden>
+    <div class="card">
+      <h1 id="title"></h1>
+      <dl>
+        <dt>Agency</dt><dd id="agency"></dd>
+        <dt>Notice type</dt><dd id="type"></dd>
+        <dt>PSC / NAICS</dt><dd id="codes"></dd>
+        <dt>Posted</dt><dd id="posted"></dd>
+        <dt>Source</dt><dd><a id="link" target="_blank" rel="noopener noreferrer">Open on SAM.gov</a></dd>
+      </dl>
+    </div>
+    <div class="card" id="desc"></div>
+    <details class="card"><summary>Labeling guidelines</summary><pre>{{GUIDELINES}}</pre></details>
+  </div>
+</main>
+<footer id="foot" hidden><div>
+  <div id="ai" hidden></div>
+  <div class="row" id="labels"></div>
+  <div class="row" style="margin-top:8px">
+    <input id="note" maxlength="500" placeholder="Optional note (may become public with the project)" aria-label="Optional note">
+    <button id="back"><kbd>B</kbd>Back</button>
+    <button id="skip"><kbd>S</kbd>Not sure, skip for now</button>
+    <button id="next" class="primary"><kbd>Enter</kbd>Next</button>
+  </div>
+  <div id="msg" role="alert"></div>
+</div></footer>
+<script>
+const LABELS = ["SMARTPHONE", "TABLET", "WEARABLE", "MOBILE_SERVICE_BUNDLE", "NOT_RELEVANT"];
+const $ = id => document.getElementById(id);
+let cur = null, busy = false, trail = [];
+
+async function call(url, body) {
+  if (busy) return;
+  busy = true; $("msg").textContent = "";
+  try {
+    const r = await fetch(url, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    return d;
+  } catch (e) {
+    $("msg").textContent = "Not saved. Is the program still running in the terminal? (" + e.message + ")";
+  } finally { busy = false; }
+}
+function fillParts(el, parts) {
+  el.replaceChildren(...parts.map(([t, hit]) => {
+    if (!hit) return document.createTextNode(t);
+    const m = document.createElement("mark"); m.textContent = t; return m;
+  }));
+}
+function show(d, scroll) {
+  if (!d) return;
+  cur = d;
+  $("fill").style.width = 100 * d.done / d.total + "%";
+  $("count").textContent = `${d.done} of ${d.total} reviewed`;
+  $("skipped").textContent = d.skipped ? `${d.skipped} skipped, will come back at the end` : "";
+  $("finished").hidden = !d.finished;
+  $("notice").hidden = $("foot").hidden = !!d.finished;
+  if (d.finished) return;
+  fillParts($("title"), d.title);
+  fillParts($("desc"), d.description.length ? d.description : [["(no description)", false]]);
+  $("agency").textContent = d.agency; $("type").textContent = d.type; $("posted").textContent = d.posted;
+  $("codes").textContent = (d.psc || "n/a") + " / " + (d.naics || "n/a");
+  $("link").hidden = !d.link; if (d.link) $("link").href = d.link;
+  for (const b of $("labels").children) b.classList.toggle("chosen", b.dataset.label === d.label);
+  if (scroll) { $("note").value = d.note || ""; window.scrollTo(0, 0); }
+  $("back").disabled = !trail.length;
+  $("skip").hidden = !!d.label; $("next").hidden = !d.label;
+  $("ai").hidden = !d.ai;
+  if (d.ai) $("ai").replaceChildren(...(d.ai.answers.length
+    ? d.ai.answers.map(a => `${a.model}: ${a.label} (${a.confidence}). ${a.reason}`) : [d.ai.why]).map(t => {
+      const p = document.createElement("p"); p.textContent = t; return p; }));
+}
+const choose = async label => show(await call("/api/label", {sol_key: cur.sol_key, label, note: $("note").value}), false);
+async function next() {
+  const note = $("note").value.trim();
+  if (note !== cur.note && !await call("/api/label", {sol_key: cur.sol_key, label: cur.label, note})) return;
+  const from = cur.index, d = await call("/api/notice");
+  if (d) { trail.push(from); show(d, true); }
+}
+async function skip() {
+  const from = cur.index, d = await call("/api/skip", {sol_key: cur.sol_key});
+  if (d) { trail.push(from); show(d, true); }
+}
+async function back() {
+  if (!trail.length) return;
+  const d = await call("/api/notice?i=" + trail[trail.length - 1]);
+  if (d) { trail.pop(); show(d, true); }
+}
+LABELS.forEach((l, i) => {
+  const b = document.createElement("button"); b.dataset.label = l;
+  const k = document.createElement("kbd"); k.textContent = i + 1;
+  b.append(k, l); b.onclick = () => { b.blur(); choose(l); };
+  $("labels").append(b);
+});
+$("next").onclick = next; $("skip").onclick = skip; $("back").onclick = back;
+document.addEventListener("keydown", e => {
+  if (!cur || cur.finished || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  const typing = document.activeElement === $("note");
+  if (e.key === "Enter" && cur.label) { e.preventDefault(); $("note").blur(); return next(); }
+  if (typing) { if (e.key === "Escape") $("note").blur(); return; }
+  // After the AI answers are shown, changing a label takes a click, so a stray key can't do it.
+  if (!cur.label && LABELS[e.key - 1]) return choose(LABELS[e.key - 1]);
+  if (e.key.toLowerCase() === "s" && !cur.label) skip();
+  if (e.key.toLowerCase() === "b") back();
+});
+call("/api/notice").then(d => show(d, true));
+</script>
+</body>
+</html>
