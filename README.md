@@ -11,6 +11,9 @@ thousands posted on [SAM.gov](https://sam.gov), and comparing four ways to do it
 - I labeled 495 notices by hand, without seeing any model's answer first, and scored four models on them.
 - **No model wins on everything.** A local LLM (Qwen) finds the most real opportunities: 90% recall.
   A small fine-tuned transformer raises far fewer false alarms: 74% precision against 43%.
+- **[Try the live demo](https://huggingface.co/spaces/jskim1203-coder/mobile-rfp-classifier).** It
+  shows this week's mobile notices, updated every morning, and scores a notice or a whole SAM.gov file
+  in your browser.
 
 ## The problem
 
@@ -83,6 +86,20 @@ flowchart LR
 5. **Training and testing.** Models learn from FY2024–25 and are tested on FY2026 onward. Gold notices
    and copies of them are removed from training. Settings were chosen on a separate tuning set, and
    the transformer's upload file leaves out the test labels, so it could not be tuned on them.
+6. **Live demo.** The demo uses the fine-tuned transformer: it raises the fewest false alarms, and at
+   135 MB it is small enough to run in a web browser, with no server and no API fees. It was converted
+   to ONNX at half precision. An 8-bit version was half the size but changed 4 to 8 test labels, so it
+   was not used. In the browser, keyword screen, rules and model gave the same labels as Python on
+   every test notice. Every morning a GitHub Actions job downloads SAM.gov's public daily file, scores
+   the notices posted in the last 7 days and updates the demo's list.
+
+```mermaid
+flowchart LR
+    A[SAM.gov daily file] --> B[GitHub Actions<br/>every morning]
+    B --> C[Keyword screen,<br/>rules, model]
+    C --> D[This week's list<br/>on the demo page]
+    E[Visitor's own file<br/>or notice] --> F[Same steps,<br/>in the browser]
+```
 
 ## Limits
 
@@ -96,10 +113,11 @@ flowchart LR
 - **The keyword screen can miss notices.** None of the 92 notices I checked without a keyword was
   relevant, but that sample is too small to prove that nothing is missed.
 - **Text only.** Attachments, where details often are, were not read.
+- **The demo misses about 1 in 3 real notices.** It uses the transformer for its size and few false
+  alarms, so the page also lists every notice that mentions a mobile device but scored below the cutoff.
 
 ## Next steps
 
-- A live demo: paste a notice and see the predicted label.
 - A commercial LLM scored on the same gold set, with its cost.
 - "Partner opportunities", where a mobile device is one component of a larger system.
 
@@ -130,18 +148,31 @@ uv run python -m mobile_rfp_classifier.baseline test
 # 4. Transformer: export, train in notebooks/colab_train_transformer.ipynb, then score
 uv run python -m mobile_rfp_classifier.transformer export
 uv run python -m mobile_rfp_classifier.transformer score
+
+# 5. Demo: convert the model for the browser, build this week's list, try the page locally
+uv run --group demo python -m mobile_rfp_classifier.export_onnx convert
+uv run --group demo python -m mobile_rfp_classifier.export_onnx check
+uv run --group daily python -m mobile_rfp_classifier.daily --days 7
+uv run --group daily python -m mobile_rfp_classifier.site build
+uv run --group daily python -m mobile_rfp_classifier.site serve
 ```
+
+To publish your own copy, create a static Hugging Face Space, sign in with `hf auth login`, and run
+`site upload username/space-name`. The [daily workflow](.github/workflows/daily-list.yml) lists
+the GitHub variable and secret it needs.
 
 SAM.gov updates its files, so a new download won't match this data exactly.
 
 ## Project structure
 
 ```
+.github/workflows/           morning job that updates the demo's list
 data/gold/                   human labels and the sample they came from
 docs/                        labeling guidelines
 notebooks/                   Colab notebooks (LLM labeling, transformer training)
 results/                     benchmark and test scores
 src/mobile_rfp_classifier/   all code, including the review page
+web/                         demo page that runs the model in the browser
 ```
 
 Raw data, processed data and trained models are not in the repository because of their size.
