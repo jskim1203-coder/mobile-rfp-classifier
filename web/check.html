@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Check: browser vs Python</title>
+<style>body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; } pre { white-space: pre-wrap; }</style>
+</head>
+<body>
+<h1>Does the browser match Python?</h1>
+<p>This page is for testing on the developer's PC only; it is not uploaded.</p>
+<pre id="out">Running...</pre>
+<script type="module">
+import { hasKeyword, modelText, ruleFor } from "./textprep.js";
+import { encode, loadModel, probabilities, NO } from "./model.js";
+
+const out = document.getElementById("out");
+const log = s => { out.textContent += "\n" + s; };
+out.textContent = "";
+const cases = await (await fetch("check/cases.json")).json();
+window.result = {};
+
+// 1. Text preparation, keyword screen and rules, on thousands of real notices
+let text = 0, kw = 0, rule = 0, ids = 0;
+const bad = [];
+const { cutoff } = await loadModel();
+for (const c of cases.text) {
+  const t = modelText(c.title, c.psc, c.desc);
+  if (t !== c.text) { text++; if (bad.length < 3) bad.push({ key: c.key, js: t.slice(0, 300), py: c.text.slice(0, 300) }); }
+  if (hasKeyword(c.title, c.desc) !== c.has_keyword) kw++;
+  if (c.has_keyword && ruleFor(c.title, c.desc, c.psc, c.naics) !== c.rule) rule++;
+  if (c.ids) {
+    const mine = await encode(c.text);
+    if (mine.join() !== c.ids.join()) ids++;
+  }
+}
+log(`Notices compared: ${cases.text.length}`);
+log(`  prepared text differs: ${text}`);
+log(`  keyword screen differs: ${kw}`);
+log(`  rule differs: ${rule}`);
+log(`  token ids differ: ${ids} (of ${cases.text.filter(c => c.ids).length} checked)`);
+for (const b of bad) log("  example: " + JSON.stringify(b));
+
+// 2. The model itself, on the test notices, against the probabilities from Colab
+const label = p => (1 - p[NO] < cutoff ? NO : Object.keys(p).filter(k => k !== NO).reduce((a, b) => (p[a] >= p[b] ? a : b)));
+let gap = 0, flips = 0;
+const started = performance.now();
+for (const c of cases.model) {
+  const p = await probabilities(c.text);
+  gap = Math.max(gap, Math.abs(p[NO] - c.probabilities[NO]));
+  if (label(p) !== label(c.probabilities)) flips++;
+}
+const ms = (performance.now() - started) / cases.model.length;
+log(`Test notices scored: ${cases.model.length}`);
+log(`  largest relevance score gap vs Colab: ${gap.toFixed(4)}`);
+log(`  label changes: ${flips}`);
+log(`  ${ms.toFixed(0)} ms per notice in this browser`);
+window.result = { text, kw, rule, ids, gap, flips, ms, done: true };
+log("Done.");
+</script>
+</body>
+</html>

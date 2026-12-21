@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobile RFP Classifier</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.7.2/papaparse.min.js" defer></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Mobile RFP Classifier</h1>
+  <p>Finds US government contract notices on <a href="https://sam.gov" target="_blank" rel="noopener">SAM.gov</a>
+  that buy smartphones, tablets or wearables. A small fine-tuned transformer does the scoring,
+  <strong>right here in your browser</strong>: what you paste or upload is never sent anywhere.</p>
+  <p class="warn"><strong>It makes mistakes.</strong> On 353 hand-labeled notices it found 68% of the real
+  opportunities, and 74% of the notices it flagged were real. Medical devices that come with a tablet, and
+  phone-service contracts, often fool it. That's why notices just below its cutoff are listed too.</p>
+</header>
+
+<nav role="tablist">
+  <button role="tab" id="tab-list" aria-controls="list" aria-selected="true">This week's notices</button>
+  <button role="tab" id="tab-upload" aria-controls="upload" aria-selected="false">Upload a file</button>
+  <button role="tab" id="tab-one" aria-controls="one" aria-selected="false">Check one notice</button>
+</nav>
+
+<main>
+  <section id="list" role="tabpanel" aria-labelledby="tab-list">
+    <p id="list-summary">Loading the latest list...</p>
+    <div id="list-results"></div>
+  </section>
+
+  <section id="upload" role="tabpanel" aria-labelledby="tab-upload" hidden>
+    <p>Choose a CSV file of SAM.gov notices, such as SAM.gov's daily
+    Contract Opportunities file or an export of your own. It needs a <code>Title</code> column, and a
+    <code>Description</code> column gives much better results. The file is read on your computer.</p>
+    <input type="file" id="file" accept=".csv,text/csv">
+    <p id="upload-status" aria-live="polite"></p>
+    <div id="upload-results"></div>
+  </section>
+
+  <section id="one" role="tabpanel" aria-labelledby="tab-one" hidden>
+    <form id="one-form">
+      <label>Title <input id="one-title" maxlength="1000"></label>
+      <label>Product or service code (optional) <input id="one-psc" maxlength="10" placeholder="7E21"></label>
+      <label>Description <textarea id="one-desc" rows="9" maxlength="100000"></textarea></label>
+      <div class="row">
+        <button type="submit" class="primary">Classify</button>
+        <select id="one-example" aria-label="Fill in an invented example">
+          <option value="">Try an invented example...</option>
+        </select>
+      </div>
+    </form>
+    <div id="one-result" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer>
+  <p><a href="https://github.com/jskim1203-coder/mobile-rfp-classifier" target="_blank" rel="noopener">Code and
+  method</a>. Uses public SAM.gov data only. An independent personal project, not affiliated with or endorsed by
+  any company or government agency.</p>
+</footer>
+</body>
+</html>

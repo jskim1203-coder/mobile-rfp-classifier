@@ -1,11 +1,12 @@
 """Make a ranked list of recent mobile-device notices from SAM.gov's free daily file.
 
 Usage (from the project folder):
-    uv run --group demo python -m mobile_rfp_classifier.daily            # last 3 days
-    uv run --group demo python -m mobile_rfp_classifier.daily --days 7
+    uv run --group daily python -m mobile_rfp_classifier.daily            # last 3 days
+    uv run --group daily python -m mobile_rfp_classifier.daily --days 7
 
-It needs the trained model in models/transformer_model. The list is saved in data/daily/ as a
-web page (to read) and a CSV file (to sort and filter).
+It uses the half-precision ONNX model in models/web/mobile-rfp (see export_onnx), the same file
+the web page runs, so both give the same scores. The list is saved in data/daily/ as a web page
+(to read), a CSV file (to sort and filter) and latest.json (for the web page).
 
 The steps are the ones that were tested: keyword screen, rules R1-R3, then the transformer with its
 cutoff. The model misses some real opportunities, so notices that mention a mobile device but score
@@ -33,7 +34,8 @@ from mobile_rfp_classifier.transformer import short_text
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DAILY_DIR = PROJECT_ROOT / "data" / "daily"
 CSV_PATH = DAILY_DIR / "ContractOpportunitiesFullCSV.csv"
-MODEL_DIR = PROJECT_ROOT / "models" / "transformer_model"
+MODEL_DIR = PROJECT_ROOT / "models" / "web" / "mobile-rfp"
+LATEST_PATH = DAILY_DIR / "latest.json"
 NO = "NOT_RELEVANT"
 FLAGGED, LOOK = "Flagged", "Quick look"
 SHOW_DEVICE_FROM = 0.10
@@ -83,26 +85,34 @@ def recent_solicitations(df: pd.DataFrame, days: int) -> pd.DataFrame:
     return out[out["deadline"].isna() | (out["deadline"] >= pd.Timestamp.now(tz="UTC"))].reset_index()
 
 
-def add_scores(df: pd.DataFrame) -> pd.DataFrame:
-    import torch
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+def cutoff() -> float:
+    return json.loads((MODEL_DIR / "cutoff.json").read_text(encoding="utf-8"))["cutoff"]
 
-    if not MODEL_DIR.exists():
-        raise SystemExit(f"Trained model not found: {MODEL_DIR.relative_to(PROJECT_ROOT)}")
-    cutoff = json.loads((MODEL_DIR / "cutoff.json").read_text(encoding="utf-8"))["cutoff"]
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
-    model = AutoModelForSequenceClassification.from_pretrained(MODEL_DIR, dtype=torch.float32).eval()
+
+def add_scores(df: pd.DataFrame) -> pd.DataFrame:
+    import numpy as np
+    import onnxruntime as ort
+    from tokenizers import Tokenizer
+
+    model_file = MODEL_DIR / "onnx" / "model_fp16.onnx"
+    if not model_file.exists():
+        raise SystemExit(f"Model not found: {model_file.relative_to(PROJECT_ROOT)}")
+    config = json.loads((MODEL_DIR / "config.json").read_text(encoding="utf-8"))
+    labels = [config["id2label"][str(i)] for i in range(len(config["id2label"]))]
+    tokenizer = Tokenizer.from_file(str(MODEL_DIR / "tokenizer.json"))
+    tokenizer.enable_truncation(512)
+    session = ort.InferenceSession(str(model_file), providers=["CPUExecutionProvider"])
 
     scores, kinds = [], []
     for title, psc, desc in zip(df["Title"], df["ClassificationCode"], df["Description"]):
-        inputs = tokenizer(short_text(title, psc, desc), truncation=True, max_length=512, return_tensors="pt")
-        with torch.no_grad():
-            p = torch.softmax(model(**inputs).logits[0], dim=0).tolist()
-        p = {model.config.id2label[i]: v for i, v in enumerate(p)}
-        scores.append(1 - p[NO])
+        ids = np.array([tokenizer.encode(short_text(title, psc, desc)).ids], dtype=np.int64)
+        logits = session.run(None, {"input_ids": ids, "attention_mask": np.ones_like(ids)})[0][0].astype(float)
+        e = np.exp(logits - logits.max())
+        p = dict(zip(labels, e / e.sum()))
+        scores.append(float(1 - p[NO]))
         kinds.append(max((k for k in p if k != NO), key=p.get))
     out = df.assign(score=scores, device=kinds)
-    out["section"] = (out["score"] >= cutoff).map({True: FLAGGED, False: LOOK})
+    out["section"] = (out["score"] >= cutoff()).map({True: FLAGGED, False: LOOK})
     return out.sort_values("score", ascending=False).reset_index(drop=True)
 
 
@@ -159,6 +169,19 @@ td:nth-child(7), td:nth-child(8) {{ white-space: nowrap; }}
 </body></html>"""
 
 
+def write_latest(table: pd.DataFrame, file_date: str, days: int, open_notices: int, with_keyword: int,
+                 removed: int) -> None:
+    """The list for the web page. Titles and links come from SAM.gov's public file."""
+    rows = [{"section": r["Section"], "score": r["Score"], "device": r["Likely device"] if r["Likely device"] != "n/a" else "",
+             "title": r["Title"], "agency": r["Agency"], "type": r["Notice type"], "status": r["Status"],
+             "posted": r["Posted"], "deadline": r["Deadline (UTC)"], "link": r["Link"]}
+            for r in table.to_dict("records")]
+    DAILY_DIR.mkdir(parents=True, exist_ok=True)
+    LATEST_PATH.write_text(json.dumps({
+        "file_date": file_date, "days": days, "open_notices": open_notices, "with_keyword": with_keyword,
+        "removed_by_rules": removed, "cutoff": cutoff(), "rows": rows}, ensure_ascii=False), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--days", type=int, default=3, help="how many days back to look (default 3)")
@@ -175,6 +198,8 @@ def main() -> None:
     print(f"{len(recent):,} open notices posted or updated in the last {days} days; "
           f"{len(candidates)} mention a mobile device; rules removed {int(ruled_out.sum())}.")
     if to_score.empty:
+        write_latest(to_table(to_score.assign(score=[], device=[], section=[])), file_date, days, len(recent),
+                     len(candidates), int(ruled_out.sum()))
         print("Nothing to list. Try more days, for example --days 7.")
         return
 
@@ -187,6 +212,7 @@ def main() -> None:
     summary = (f"SAM.gov file of {file_date}. {len(recent):,} open notices were posted or updated in the last "
                f"{days} days; {len(candidates)} mention a mobile device and {len(table)} were scored.")
     Path(f"{out}.html").write_text(to_html(table, "Mobile-device notices", summary), encoding="utf-8")
+    write_latest(table, file_date, days, len(recent), len(candidates), int(ruled_out.sum()))
     print(f"{flagged} flagged, {len(table) - flagged} worth a quick look.")
     print(f"Saved {out.relative_to(PROJECT_ROOT)}.html and .csv")
 
