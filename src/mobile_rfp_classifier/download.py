@@ -98,13 +98,14 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
-def download(name: str) -> dict | None:
-    url, dest = resolve_target(name)
-    if dest.exists():
+def download(name: str, dest: Path | None = None, replace: bool = False) -> dict | None:
+    url, default_dest = resolve_target(name)
+    dest = dest or default_dest
+    if dest.exists() and not replace:
         print(f"[{name}] {dest.name} already exists, skipping. Delete it first for a fresh copy.")
         return None
 
-    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(".part")  # temp name; renamed only when complete
     total, last_modified = head(url)
     print(f"[{name}] {url}\n  size {total / 1e6:,.0f} MB, last modified {last_modified}")

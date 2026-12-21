@@ -13,6 +13,7 @@ wheels/
 # Keep the folders (.gitkeep) but not their contents.
 data/raw/*
 data/processed/*
+data/daily/
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 
