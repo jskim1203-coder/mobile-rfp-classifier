@@ -205,3 +205,7 @@ set. I discussed some unclear notices with the assistant while labeling; the fin
 
 This project uses only public data from SAM.gov. It is an independent personal project, not
 affiliated with or endorsed by any company or government agency.
+
+## License
+
+The code is released under the [MIT License](LICENSE).
