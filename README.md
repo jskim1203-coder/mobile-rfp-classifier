@@ -90,9 +90,9 @@ flowchart LR
    are never loaded.
 2. **Weak labels.** Three keyword rules remove clear cases such as drug tablets. Two open-source LLMs,
    running locally with no API fees, label the rest from the written guidelines.
-3. **Human gold set.** I work in government mobile-device sales, so I know what these purchases look
-   like. I reviewed 495 notices in a small local web page that hides the models' answers
-   until a label is saved. Groups where the models said yes or disagreed were sampled more heavily,
+3. **Human gold set.** I work in business development for mobile products in the government sector, so
+   I know what these purchases look like. I reviewed 495 notices in a small local web page that hides
+   the models' answers until a label is saved. Groups where the models said yes or disagreed were sampled more heavily,
    then weighted back to their real size.
 4. **Blind recheck.** I labeled 65 notices a second time without seeing my first answer: 35 that looked
    inconsistent and 30 chosen at random. On the random ones I gave the same label 28 times (93%).
