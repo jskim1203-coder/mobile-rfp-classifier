@@ -1,14 +1,14 @@
 # Mobile RFP Classifier
 
 Finding the few US government contract notices that buy **mobile devices** among the hundreds of
-thousands posted on [SAM.gov](https://sam.gov), and comparing four ways to do it.
+thousands posted on [SAM.gov](https://sam.gov), and comparing five ways to do it.
 
 **In short**
 
 - Of 603,415 solicitations, only 2,777 (0.5%) even mention a mobile-device keyword, and most of
   those turn out to be something else: pills ("tablets"), spare parts, or a tablet bundled with a
   medical device.
-- I labeled 495 notices by hand, without seeing any model's answer first, and scored four models on them.
+- I labeled 495 notices by hand, without seeing any model's answer first, and scored five models on them.
 - **No model wins on everything.** A local LLM (Qwen) finds the most real opportunities: 90% recall.
   A small fine-tuned transformer raises far fewer false alarms: 74% precision against 43%.
 - **[Try the live demo](https://huggingface.co/spaces/jskim1203-coder/mobile-rfp-classifier).** It
@@ -40,12 +40,13 @@ tablet purchase. The rules are in the [labeling guidelines](docs/labeling_guidel
 Final test set: 353 notices from FY2026 onward, 70 of them real opportunities. Ranges are 95%
 bootstrap intervals.
 
-| Model | Recall | Precision | F2 | Found (of 70) | False alarms | Time per notice |
-|---|---|---|---|---|---|---|
-| **Qwen 3.5 9B**, zero-shot | **90%** (75–100) | 43% (36–50) | **0.74** | **69** | 92 | 31 s, PC without a GPU |
-| **Granite 4.2 8B**, zero-shot | 80% (66–93) | 46% (39–54) | 0.70 | 61 | 71 | 4 s, T4 GPU |
-| **TF-IDF + logistic regression** | 80% (69–89) | 43% (33–55) | 0.68 | 55 | 63 | 0.0004 s, CPU |
-| **DistilBERT**, fine-tuned | 68% (54–82) | **74%** (64–84) | 0.69 | 52 | **18** | 0.004 s, T4 GPU |
+| Model | Recall | Precision | F1 | F2 | Found (of 70) | False alarms | Time per notice |
+|---|---|---|---|---|---|---|---|
+| **Qwen 3.5 9B**, zero-shot | **90%** (75–100) | 43% (36–50) | 0.58 | **0.74** | **69** | 92 | 31 s, PC without a GPU |
+| **Granite 4.2 8B**, zero-shot | 80% (66–93) | 46% (39–54) | 0.59 | 0.70 | 61 | 71 | 4 s, T4 GPU |
+| **TF-IDF + logistic regression** | 80% (69–89) | 43% (33–55) | 0.56 | 0.68 | 55 | 63 | 0.0004 s, CPU |
+| **DistilBERT**, fine-tuned | 68% (54–82) | **74%** (64–84) | **0.71** | 0.69 | 52 | **18** | 0.004 s, T4 GPU |
+| **MiniLM embeddings + logistic regression** | 55% (43–70) | 52% (39–70) | 0.54 | 0.54 | 42 | 26 | 0.02 s, CPU |
 
 Percentages are weighted back to the real mix of notices, so they differ slightly from the raw counts.
 
@@ -54,10 +55,22 @@ Percentages are weighted back to the real mix of notices, so they differ slightl
 - **The choice depends on the cost of a miss.** To find 69 real notices, Qwen asks a person to read
   161. The transformer finds 52 and asks for only 70.
 - **The F2 ranges overlap,** so this test set can't name an overall winner.
+- **Fine-tuning mattered.** MiniLM and DistilBERT learned from the same notices, labels and text. MiniLM
+  stayed frozen, with only a small classifier trained on top, and it finished behind even word counts.
+  It is also a smaller model, so fine-tuning may not explain the whole gap.
 - **Cleaner labels beat more labels.** In tuning, the transformer did better with 139 positive
   examples that both LLMs agreed on than with 233 that Qwen alone had marked.
 - **Models repeat their teachers' mistakes.** The transformer's false alarms are mostly medical or
   sensor products with a tablet, and the LLMs that labeled its training data got most of the same ones wrong.
+
+**Why F1 is modest**
+
+- **Real opportunities are rare.** Of the notices that pass the keyword screen and the rules, only
+  about 12% are real. Flagging all of them would score an F1 of 0.22.
+- **The false alarms are near-misses.** Every notice the models see already mentions a mobile device,
+  so they must tell "buys tablets" from "buys a medical device that comes with a tablet".
+- **F1 was not the target.** The cutoffs for the three trained models were chosen for F2, which accepts
+  more false alarms to miss less.
 
 ## How it works
 
@@ -68,7 +81,7 @@ flowchart LR
     C --> D[Two local LLMs<br/>label 2,071]
     D --> E[Weak training labels<br/>FY2024-25]
     D --> F[Human gold set<br/>495 notices]
-    E --> G[Train TF-IDF<br/>and DistilBERT]
+    E --> G[Train TF-IDF, MiniLM<br/>classifier, DistilBERT]
     F --> H[Tune on 142,<br/>test once on 353]
     G --> H
 ```
@@ -149,7 +162,12 @@ uv run python -m mobile_rfp_classifier.baseline test
 uv run python -m mobile_rfp_classifier.transformer export
 uv run python -m mobile_rfp_classifier.transformer score
 
-# 5. Demo: convert the model for the browser, build this week's list, try the page locally
+# 5. MiniLM: embed the notices, tune, then score (uses the file exported in step 4)
+uv run --group demo python -m mobile_rfp_classifier.embeddings embed
+uv run --group demo python -m mobile_rfp_classifier.embeddings tune
+uv run --group demo python -m mobile_rfp_classifier.embeddings test
+
+# 6. Demo: convert the model for the browser, build this week's list, try the page locally
 uv run --group demo python -m mobile_rfp_classifier.export_onnx convert
 uv run --group demo python -m mobile_rfp_classifier.export_onnx check
 uv run --group daily python -m mobile_rfp_classifier.daily --days 7
