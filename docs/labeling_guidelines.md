@@ -94,3 +94,18 @@ Pick the first one that fits, in this order:
 | — | `MOBILITY_OTHER` label | Removed | Project scope is device hardware only; the label was too fuzzy to apply consistently |
 | — | `MOBILE_SERVICE_BUNDLE` label | Kept | Government device purchases often come through carrier contracts |
 | D9 | "End User Device" (EUD) notices | Label by the devices actually bought | EUD also covers laptops/desktops; the term alone isn't enough |
+
+---
+
+## Clarifications from the human review (added 2026-12-23)
+
+The human reviewer settled these two cases while labeling the gold set, and the gold labels follow
+them. The LLMs labeled with the text above only. The labeling code leaves this section out of their
+prompt, so every LLM gets the same instructions and none is given rules learned from the test notices.
+
+| ID | Question | Decision | Rationale |
+|----|----------|----------|-----------|
+| D10 | Medical or test equipment built on a tablet, such as a tablet audiometer | NOT_RELEVANT | The buyer needs the instrument. A company that sells only tablets couldn't fill the order |
+| D11 | Phone-shaped Android handhelds with a built-in barcode scanner, such as the Zebra TC22 | SMARTPHONE | It has a smartphone's form and operating system, with or without a cellular connection |
+
+D11 does not cover plain barcode scanners, such as corded or cordless scan guns. Those are `NOT_RELEVANT`.

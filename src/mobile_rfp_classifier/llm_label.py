@@ -41,6 +41,7 @@ NOTICES_PATH = PROJECT_ROOT / "data" / "processed" / "notices.parquet"
 RULE_LABELS_PATH = PROJECT_ROOT / "data" / "processed" / "rule_labels.parquet"
 GUIDELINES_PATH = PROJECT_ROOT / "docs" / "labeling_guidelines.md"
 RESULTS_DIR = PROJECT_ROOT / "results"
+REVIEW_SECTION = "\n---\n\n## Clarifications from the human review"
 
 LABELS = ["SMARTPHONE", "TABLET", "WEARABLE", "MOBILE_SERVICE_BUNDLE", "NOT_RELEVANT"]
 OPENING_CHARS = 1500    # always keep the start of the description
@@ -69,7 +70,8 @@ Answer only with the JSON object: label, confidence (high/medium/low), and a one
 
 
 def system_prompt() -> str:
-    return INSTRUCTIONS + GUIDELINES_PATH.read_text(encoding="utf-8")
+    # Rules added after the human review stay out, so every LLM gets the same instructions.
+    return INSTRUCTIONS + GUIDELINES_PATH.read_text(encoding="utf-8").split(REVIEW_SECTION)[0]
 
 
 def excerpt(desc: str) -> tuple[str, bool]:
