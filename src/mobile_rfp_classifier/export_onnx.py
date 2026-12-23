@@ -33,6 +33,26 @@ FULL, SMALL = WEB_DIR / "onnx" / "model.onnx", WEB_DIR / "onnx" / "model_fp16.on
 NO = "NOT_RELEVANT"
 
 
+def remove_notes(model):
+    """Delete the exporter's debugging notes: they hold folder paths from the PC that ran it."""
+    def clean(graph):
+        for x in [graph, *graph.node, *graph.initializer, *graph.input, *graph.output, *graph.value_info]:
+            x.ClearField("doc_string")
+            x.ClearField("metadata_props")
+        for node in graph.node:
+            for a in node.attribute:
+                if a.HasField("g"):
+                    clean(a.g)
+
+    clean(model.graph)
+    for x in [model, *model.functions, *(n for f in model.functions for n in f.node)]:
+        x.ClearField("doc_string")
+        x.ClearField("metadata_props")
+    if str(PROJECT_ROOT.parent).encode() in model.SerializeToString():
+        raise SystemExit("The model still holds a folder path from this PC. Don't publish it.")
+    return model
+
+
 def convert() -> None:
     import onnx
     import torch
@@ -63,7 +83,9 @@ def convert() -> None:
         dynamo=True, external_data=False,
     )
     # Inputs and outputs stay 32-bit, so the web page passes the same numbers to either file.
-    onnx.save(convert_float_to_float16(onnx.load(FULL), keep_io_types=True), SMALL)
+    full = remove_notes(onnx.load(FULL))
+    onnx.save(full, FULL)
+    onnx.save(remove_notes(convert_float_to_float16(full, keep_io_types=True)), SMALL)
     for f in (FULL, SMALL):
         print(f"{f.relative_to(PROJECT_ROOT)}: {f.stat().st_size / 1e6:.0f} MB")
 
