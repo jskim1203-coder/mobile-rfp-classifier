@@ -8,17 +8,18 @@ thousands posted on [SAM.gov](https://sam.gov), and comparing five ways to do it
 - Of 603,415 solicitations, only 2,777 (0.5%) even mention a mobile-device keyword, and most of
   those turn out to be something else: pills ("tablets"), spare parts, or a tablet bundled with a
   medical device.
-- I labeled 495 notices by hand, without seeing any model's answer first, and scored five models on them.
+- I labeled 495 notices by hand, giving each a first label before seeing any model's answer: 142 for
+  tuning and 353 for the final test of five models.
 - **No model wins on everything.** A local LLM (Qwen) finds the most real opportunities: 90% recall.
   A small fine-tuned transformer raises far fewer false alarms: 74% precision against 43%.
 - **[Try the live demo](https://huggingface.co/spaces/jskim1203-coder/mobile-rfp-classifier).** It
-  shows this week's mobile notices, updated every morning, and scores a notice or a whole SAM.gov file
+  shows this week's mobile notices, updated once a day, and scores a notice or a whole SAM.gov file
   in your browser.
 
 ## The problem
 
-SAM.gov is a good public source for identifying new mobile device contract opportunities. Missing a real opportunity costs
-more than reading a false alarm, so this project puts **recall first** and reports F2, which weighs
+Government buyers post new mobile-device opportunities on SAM.gov, but they are buried among thousands
+of unrelated notices. Missing a real opportunity costs more than reading a false alarm, so this project puts **recall first** and reports F2, which weighs
 recall more heavily than precision. Accuracy is not reported: a model that always answers "not
 relevant" would be right almost every time and find nothing.
 
@@ -48,7 +49,8 @@ bootstrap intervals.
 | **DistilBERT**, fine-tuned | 68% (54–82) | **74%** (64–84) | **0.71** | 0.69 | 52 | **18** | 0.004 s, T4 GPU |
 | **MiniLM embeddings + logistic regression** | 55% (43–70) | 52% (39–70) | 0.54 | 0.54 | 42 | 26 | 0.02 s, CPU |
 
-Percentages are weighted back to the real mix of notices, so they differ slightly from the raw counts.
+Percentages are weighted back to the real mix of notices, so they can differ from the raw counts. Qwen
+missed only 1 of 70, but that notice stands for about 7 like it, so its recall is 90%, not 99%.
 
 **What I take from this**
 
@@ -56,7 +58,7 @@ Percentages are weighted back to the real mix of notices, so they differ slightl
   161. The transformer finds 52 and asks for only 70.
 - **The F2 ranges overlap,** so this test set can't name an overall winner.
 - **Fine-tuning mattered.** MiniLM and DistilBERT learned from the same notices, labels and text. MiniLM
-  stayed frozen, with only a small classifier trained on top, and it finished behind even word counts.
+  stayed frozen, with only a small classifier trained on top, and on F2 it finished behind even word counts.
   It is also a smaller model, so fine-tuning may not explain the whole gap.
 - **Cleaner labels beat more labels.** In tuning, the transformer did better with 139 positive
   examples that both LLMs agreed on than with 233 that Qwen alone had marked.
@@ -92,10 +94,11 @@ flowchart LR
    running locally with no API fees, label the rest from the written guidelines.
 3. **Human gold set.** I work in business development for mobile products in the government sector, so
    I know what these purchases look like. I reviewed 495 notices in a small local web page that hides
-   the models' answers until a label is saved. Groups where the models said yes or disagreed were sampled more heavily,
+   the models' answers until a label is saved. In 10 cases I changed a label after seeing them. Groups where the models said yes or disagreed were sampled more heavily,
    then weighted back to their real size.
 4. **Blind recheck.** I labeled 65 notices a second time without seeing my first answer: 35 that looked
-   inconsistent and 30 chosen at random. On the random ones I gave the same label 28 times (93%).
+   inconsistent and 30 chosen at random. On the random ones, the labels I gave before seeing any
+   model's answer matched 26 times (87%).
 5. **Training and testing.** Models learn from FY2024–25 and are tested on FY2026 onward. Gold notices
    and copies of them are removed from training. Settings were chosen on a separate tuning set, and
    the transformer's upload file leaves out the test labels, so it could not be tuned on them.
@@ -103,12 +106,12 @@ flowchart LR
    135 MB it is small enough to run in a web browser, with no server and no API fees. It was converted
    to ONNX at half precision. An 8-bit version was half the size but changed 4 to 8 test labels, so it
    was not used. In the browser, keyword screen, rules and model gave the same labels as Python on
-   every test notice. Every morning a GitHub Actions job downloads SAM.gov's public daily file, scores
+   every test notice. Once a day a GitHub Actions job downloads SAM.gov's public daily file, scores
    the notices posted in the last 7 days and updates the demo's list.
 
 ```mermaid
 flowchart LR
-    A[SAM.gov daily file] --> B[GitHub Actions<br/>every morning]
+    A[SAM.gov daily file] --> B[GitHub Actions<br/>once a day]
     B --> C[Keyword screen,<br/>rules, model]
     C --> D[This week's list<br/>on the demo page]
     E[Visitor's own file<br/>or notice] --> F[Same steps,<br/>in the browser]
@@ -184,7 +187,7 @@ SAM.gov updates its files, so a new download won't match this data exactly.
 ## Project structure
 
 ```
-.github/workflows/           morning job that updates the demo's list
+.github/workflows/           daily job that updates the demo's list
 data/gold/                   human labels and the sample they came from
 docs/                        labeling guidelines
 notebooks/                   Colab notebooks (LLM labeling, transformer training)
